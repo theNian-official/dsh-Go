@@ -26,7 +26,15 @@ const List<int> _fragmentMagic = [0x44, 0x53, 0x48, 0x46]; // DSHF
 const List<int> _binaryMagic = [0x44, 0x53, 0x48, 0x52, 0x44, 1, 0, 0]; // DSHRD v1
 const int _binaryPrefixBytes = 12;
 
-const List<String> remoteMessageTypes = ['rpc.request', 'rpc.response', 'rpc.error', 'event'];
+const List<String> remoteMessageTypes = [
+  'rpc.request',
+  'rpc.response',
+  'rpc.error',
+  'event',
+  'device.request',
+  'device.response',
+  'device.error',
+];
 
 /// `{v: 1, id, type, timestamp, payload}`, only ever inside the Noise
 /// channel.

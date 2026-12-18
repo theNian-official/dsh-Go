@@ -1,0 +1,56 @@
+# 临时：给 companion remote echo 分支构建一个可与正式版并存的测试 APK。
+# 原仓库 release-apk.yml 指定自托管 runner，fork 里没有；这里跑在 GitHub-hosted。
+name: Build echo test APK
+
+on:
+  push:
+    branches: [remote-device-echo]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.47.7
+  NODE_VERSION: 24.22.3
+  GRADLE_VERSION: 9.3.1
+  TZ: Asia/Shanghai
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Java 17
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Flutter dependencies
+        working-directory: app
+        run: flutter pub get --enforce-lockfile
+      - name: Build arm64 runtime
+        run: bash runtime/build-runtime.sh arm64-v8a
+      - name: Build side-by-side test APK
+        run: bash tooling/build-apk.sh --side --no-companion --build-name 2.0.0-echo
+      - name: Upload APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dsh-go-echo-apk
+          path: app/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error

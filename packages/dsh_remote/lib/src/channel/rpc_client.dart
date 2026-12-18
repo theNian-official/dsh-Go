@@ -193,10 +193,39 @@ class RemoteRpcClient {
           _eventDispatchDepth--;
           if (_eventDispatchDepth == 0 && _done.isCompleted) unawaited(_events.close());
         }
+      case 'device.request':
+        _onDeviceRequest(message);
+      case 'device.response':
+      case 'device.error':
+        // The Host is the caller for device requests; this client makes none.
+        break;
       default:
         // rpc.request from the Host is not part of the client contract.
         break;
     }
+  }
+
+  void _onDeviceRequest(RemoteMessage message) {
+    final payload = asMap(message.payload);
+    final requestId = asString(payload?['requestId']);
+    if (requestId == null) return;
+    final method = asString(payload?['method']);
+    final params = asMap(payload?['params']);
+    final text = asString(params?['text']);
+    final RemoteMessage reply;
+    if (method == 'echo' && text != null) {
+      reply = RemoteMessage('device.response', {
+        'requestId': requestId,
+        'result': {'echo': text},
+      });
+    } else {
+      reply = RemoteMessage('device.error', {
+        'requestId': requestId,
+        'code': 'METHOD_NOT_FOUND',
+        'message': 'Unknown device method.',
+      });
+    }
+    unawaited(_channel.send(reply.encode()).catchError((Object _) {}));
   }
 
   _Pending? _take(String requestId) {
