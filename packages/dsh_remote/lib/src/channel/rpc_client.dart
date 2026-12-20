@@ -221,7 +221,7 @@ class RemoteRpcClient {
     final handler = RemoteRpcClient.deviceRequestHandler;
     if (handler != null) {
       unawaited(() async {
-        final RemoteMessage reply;
+        RemoteMessage reply;
         try {
           final result = await handler(method, params);
           reply = RemoteMessage('device.response', {'requestId': requestId, 'result': result});
