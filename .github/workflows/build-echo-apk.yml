@@ -16,6 +16,7 @@ env:
   GRADLE_VERSION: 9.3.1
   TZ: Asia/Shanghai
   GRADLE_OPTS: -Xmx2560m -XX:MaxMetaspaceSize=768m -XX:ReservedCodeCacheSize=256m -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false -Dorg.gradle.workers.max=2
+  DSH_MAVEN_MIRRORS: "0"
 
 jobs:
   build:
