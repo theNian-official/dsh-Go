@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dsh_remote/dsh_remote.dart' show RemoteRpcClient;
 
 import 'app.dart';
 import 'dev/frame_probe.dart';
@@ -25,6 +26,7 @@ Future<void> main() => runWithFrameProbe(_startApp);
 Future<void> _startApp() async {
   if (!frameProbeEnabled) SteadyFrameBinding();
   WidgetsFlutterBinding.ensureInitialized();
+  RemoteRpcClient.deviceRequestHandler = _handleDeviceRequest;
   appErrorCapture.install();
   // The first frame is already in the chosen language (设置 → 语言), and is the launch
   // window's own picture (启动画面, lib/launch/launch_state.dart).
@@ -69,4 +71,17 @@ void _scheduleDeferredWarmup() {
 
     launch.addListener(onLaunch);
   });
+}
+
+/// Host → phone device requests (DSH Remote device.call.v1).
+/// `phone.screen` reuses the existing dsh/phone `testScreen` channel (one main-screen read).
+Future<Object?> _handleDeviceRequest(String method, Object? params) async {
+  switch (method) {
+    case 'phone.screen':
+      final reply = await const MethodChannel('dsh/phone').invokeMapMethod<Object?, Object?>('testScreen');
+      if (reply == null) return {'ok': false, 'reason': 'no reply'};
+      return <String, Object?>{for (final entry in reply.entries) '${entry.key}': entry.value};
+    default:
+      throw UnsupportedError('unsupported device method: $method');
+  }
 }

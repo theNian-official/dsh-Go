@@ -51,12 +51,19 @@ class _Pending {
   final Timer timer;
 }
 
+/// App-level handler for Host → phone `device.request` calls.
+/// Returns the result written into `device.response`; throwing sends `device.error`.
+typedef DeviceRequestHandler = Future<Object?> Function(String method, Object? params);
+
 /// Request/response correlation by message id, events fan-out, deadlines.
 /// Every request gets exactly one outcome; late responses are dropped.
 class RemoteRpcClient {
   RemoteRpcClient(this._channel, {this.defaultTimeout = const Duration(seconds: 35)}) {
     _channel.listen(onMessage: _onMessage, onClosed: _onClosed);
   }
+
+  /// Set by the app to answer `device.request` from the Host.
+  static DeviceRequestHandler? deviceRequestHandler;
 
   final SecureChannel _channel;
   final Duration defaultTimeout;
@@ -209,9 +216,28 @@ class RemoteRpcClient {
     final payload = asMap(message.payload);
     final requestId = asString(payload?['requestId']);
     if (requestId == null) return;
-    final method = asString(payload?['method']);
-    final params = asMap(payload?['params']);
-    final text = asString(params?['text']);
+    final method = asString(payload?['method']) ?? '';
+    final params = payload?['params'];
+    final handler = RemoteRpcClient.deviceRequestHandler;
+    if (handler != null) {
+      unawaited(() async {
+        final RemoteMessage reply;
+        try {
+          final result = await handler(method, params);
+          reply = RemoteMessage('device.response', {'requestId': requestId, 'result': result});
+        } on Object catch (error) {
+          reply = RemoteMessage('device.error', {
+            'requestId': requestId,
+            'code': 'DEVICE_ERROR',
+            'message': '$error',
+          });
+        }
+        unawaited(_channel.send(reply.encode()).catchError((Object _) {}));
+      }());
+      return;
+    }
+    // No app handler (the standalone spike slice): answer echo inline.
+    final text = asString(asMap(params)?['text']);
     final RemoteMessage reply;
     if (method == 'echo' && text != null) {
       reply = RemoteMessage('device.response', {
