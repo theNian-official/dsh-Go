@@ -67,9 +67,8 @@ Future<List<CompanionBindCandidate>> loadCompanionBindCandidates({
     if (row.blank || row.isSubagent || row.parentSessionId != null) continue;
     if (bindings.isBoundToOtherCharacter(host, sourceKey, row.sessionId)) continue;
     final preset = row.projections.agentPreset;
-    if (preset != null && preset != companionPresetId) continue;
     final title = row.title?.trim();
-    if (preset == companionPresetId && title != null && title.isNotEmpty) {
+    if (preset != null && title != null && title.isNotEmpty) {
       ready.add(
         CompanionBindCandidate(
           summary: row,
@@ -91,7 +90,6 @@ Future<List<CompanionBindCandidate>> loadCompanionBindCandidates({
         try {
           final proj = await client.projections(row.sessionId);
           if (!isCurrent() || proj == null || proj.blank == true) continue;
-          if (proj.agentPreset != companionPresetId) continue;
           final resolvedTitle = (proj.title?.trim().isNotEmpty ?? false) ? proj.title : row.title;
           ready.add(
             CompanionBindCandidate(

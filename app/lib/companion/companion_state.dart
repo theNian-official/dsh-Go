@@ -43,6 +43,7 @@ class CompanionBinding {
     this.sessionId, {
     this.inlinePersona = false,
     this.full = true,
+    this.remotePrimary = false,
     this.model,
     this.memoryArchiveId,
     this.memoryControlRevision,
@@ -56,6 +57,7 @@ class CompanionBinding {
     json['id']! as String,
     inlinePersona: json['inline'] == true,
     full: json['full'] == true,
+    remotePrimary: json['remote'] == true,
     model: ModelSelection.fromJson(json['model']),
     memoryArchiveId: json['memoryArchiveId'] as String?,
     memoryControlRevision: json['memoryControlRevision'] as int?,
@@ -74,6 +76,8 @@ class CompanionBinding {
   /// persona-only, read-only conversation: it is left on the host as it is and
   /// a new one is opened, never widened in the background.
   final bool full;
+  /// An existing ordinary session bound as the remote primary (its own preset kept).
+  final bool remotePrimary;
   final ModelSelection? model;
   final String? memoryArchiveId;
   final int? memoryControlRevision;
@@ -95,13 +99,13 @@ class CompanionBinding {
   final bool hadSharedScreenRoom;
 
   CompanionBinding _markSharedScreenRoom() => hadSharedScreenRoom ? this : CompanionBinding(
-    sessionId, inlinePersona: inlinePersona, full: full, model: model, memoryArchiveId: memoryArchiveId,
+    sessionId, inlinePersona: inlinePersona, full: full, remotePrimary: remotePrimary, model: model, memoryArchiveId: memoryArchiveId,
     memoryControlRevision: memoryControlRevision, memoryHistoryAfterSeq: memoryHistoryAfterSeq,
     phoneScreenAfterSeq: phoneScreenAfterSeq, earlierPhoneScreenIds: earlierPhoneScreenIds, hadSharedScreenRoom: true,
   );
 
   CompanionBinding _movedOn(int controlRevision) => CompanionBinding(
-    sessionId, inlinePersona: inlinePersona, full: full, model: model, memoryArchiveId: memoryArchiveId,
+    sessionId, inlinePersona: inlinePersona, full: full, remotePrimary: remotePrimary, model: model, memoryArchiveId: memoryArchiveId,
     memoryControlRevision: controlRevision, memoryHistoryAfterSeq: memoryHistoryAfterSeq,
     phoneScreenAfterSeq: phoneScreenAfterSeq, earlierPhoneScreenIds: earlierPhoneScreenIds,
     hadSharedScreenRoom: hadSharedScreenRoom,
@@ -111,6 +115,7 @@ class CompanionBinding {
     'id': sessionId,
     if (inlinePersona) 'inline': true,
     if (full) 'full': true,
+    if (remotePrimary) 'remote': true,
     if (model != null) 'model': model!.toJson(),
     if (memoryArchiveId != null) 'memoryArchiveId': memoryArchiveId,
     if (memoryControlRevision != null) 'memoryControlRevision': memoryControlRevision,
@@ -343,9 +348,7 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
       if (projections == null) {
         throw const DshRemoteException('session/not-found', 'Missing companion session');
       }
-      if (projections.agentPreset != companionPresetId) {
-        throw const DshRemoteException('companion/wrong-session', 'Only full companion sessions can be bound');
-      }
+      final remotePrimary = projections.agentPreset != companionPresetId;
       final rebound = await conn.client.rebindCompanionPhoneMemory(
         sessionId: sessionId,
         archiveId: memoryArchiveId,
@@ -378,6 +381,7 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
         sessionId,
         inlinePersona: false,
         full: true,
+        remotePrimary: remotePrimary,
         model: projections.nextModel ?? (sameRoom ? existing.model : null),
         memoryArchiveId: memoryArchiveId,
         memoryControlRevision: memoryControlRevision,
@@ -521,6 +525,7 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
         final sameArchive = memoryArchiveId == null ||
             (existing.memoryArchiveId == memoryArchiveId && existing.memoryControlRevision == memoryControlRevision);
         if (!startNew && !gone && existing.full && sameArchive && replaceSessionId != existing.sessionId) {
+          if (existing.remotePrimary) return existing;
           // Full bindings normally need only this one existence read. A preset
           // changed on the host must be negotiated again before sending.
           if (!existing.inlinePersona && (projections?.agentPreset == null || projections?.agentPreset == companionPresetId)) {
